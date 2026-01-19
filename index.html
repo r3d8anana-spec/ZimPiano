@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ZimPiano Flow v2.0</title>
+    <style>
+        /* --- 1. CORE STYLES --- */
+        :root {
+            --bg-dark: #09090b;
+            --bg-panel: #141418;
+            --neon-green: #39ff14;
+            --neon-red: #ff3333;
+            --neon-gold: #ffd700;
+            --text-gray: #888;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: white;
+            font-family: 'Courier New', Courier, monospace;
+            margin: 0;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* --- 2. HEADER --- */
+        header {
+            padding: 15px;
+            text-align: center;
+            background: linear-gradient(180deg, rgba(0,0,0,0.9) 0%, transparent 100%);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .brand {
+            font-size: 1.2rem;
+            font-weight: 900;
+            letter-spacing: 1px;
+        }
+        .brand span { color: var(--neon-gold); }
+
+        .bpm-display {
+            font-size: 0.9rem;
+            color: var(--neon-green);
+            border: 1px solid var(--neon-green);
+            padding: 4px 8px;
+            border-radius: 4px;
+        }
+
+        /* --- 3. THE XY BASS PAD --- */
+        #studio-space {
+            flex-grow: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            padding: 20px;
+        }
+
+        #xy-pad {
+            width: 100%;
+            height: 100%;
+            max-height: 500px;
+            background: radial-gradient(circle at center, #1f1f26 0%, #0d0d10 100%);
+            border: 2px solid #333;
+            border-radius: 16px;
+            position: relative;
+            box-shadow: 0 0 15px rgba(0,0,0,0.5);
+            touch-action: none;
+            overflow: hidden;
+        }
+
+        /* The Grid Lines */
+        #xy-pad::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background-image: linear-gradient(#333 1px, transparent 1px), linear-gradient(90deg, #333 1px, transparent 1px);
+            background-size: 20% 20%;
+            opacity: 0.2;
+        }
+
+        /* The "Finger" Glow */
+        #touch-glow {
+            width: 80px;
+            height: 80px;
+            background: radial-gradient(circle, var(--neon-green) 0%, transparent 70%);
+            position: absolute;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            display: none;
+            mix-blend-mode: screen;
+            filter: blur(5px);
+        }
+
+        .pad-text {
+            position: absolute;
+            color: rgba(255,255,255,0.2);
+            font-size: 0.7rem;
+            pointer-events: none;
+            font-weight: bold;
+        }
+        .t-top { top: 10px; left: 50%; transform: translateX(-50%); }
+        .t-bot { bottom: 10px; left: 50%; transform: translateX(-50%); }
+
+        /* --- 4. CONTROLS --- */
+        .controls {
+            background: var(--bg-panel);
+            padding: 20px 20px 40px 20px; /* Extra bottom padding for iPhone home bar */
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            border-top: 1px solid #333;
+        }
+
+        .btn {
+            border: none;
+            padding: 15px 20px;
+            border-radius: 12px;
+            font-weight: bold;
+            font-size: 1rem;
+            flex: 1;
+            cursor: pointer;
+            text-transform: uppercase;
+            transition: transform 0.1s;
+        }
+        .btn:active { transform: scale(0.95); }
+
+        /* Play Button State */
+        .btn-play { background: #333; color: white; border: 1px solid #555; }
+        .btn-play.active { background: var(--neon-red); color: black; border-color: var(--neon-red); box-shadow: 0 0 15px var(--neon-red); }
+
+        /* Record Button */
+        .btn-rec { background: transparent; border: 1px solid var(--neon-red); color: var(--neon-red); }
+
+        /* --- 5. START OVERLAY --- */
+        #overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.95);
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+        #start-btn {
+            background: var(--neon-green);
+            color: black;
+            border: none;
+            padding: 20px 50px;
+            font-size: 1.2rem;
+            font-weight: 900;
+            border-radius: 50px;
+            box-shadow: 0 0 30px var(--neon-green);
+        }
+
+        /* Pulse Animation for Beat */
+        @keyframes beat-pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.01); }
+            100% { transform: scale(1); }
+        }
+        .pulse-screen { animation: beat-pulse 0.1s ease-out; }
+
+    </style>
+</head>
+<body>
+
+    <div id="overlay">
+        <h1 style="font-size: 2rem; margin-bottom: 10px;">🇿🇼🎹</h1>
+        <h2 style="margin-bottom: 30px;">ZIMPIANO FLOW</h2>
+        <button id="start-btn">TAP TO START</button>
+    </div>
+
+    <header>
+        <div class="brand">ZIM<span>PIANO</span></div>
+        <div class="bpm-display">113 BPM</div>
+    </header>
+
+    <div id="studio-space">
+        <div id="xy-pad">
+            <div id="touch-glow"></div>
+            <div class="pad-text t-top">HIGH PITCH</div>
+            <div class="pad-text t-bot">DEEP BASS</div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button class="btn btn-play" id="beat-toggle">▶ GROOVE</button>
+        <button class="btn btn-rec">REC</button>
+    </div>
+
+    <script>
+        // --- AUDIO ENGINE ---
+        let ctx;
+        let isPlaying = false;
+        let nextNoteTime = 0.0;
+        let rhythmIndex = 0;
+        let tempo = 113.0; // Classic Amapiano Tempo
+        let lookahead = 25.0; 
+        let scheduleAheadTime = 0.1;
+        let timerID;
+
+        // Amapiano Shaker Pattern (16th notes: 1 = hit, 0 = rest)
+        // This pattern creates that "ch-ch-shhh" shuffle
+        const shakerPattern = [1, 0, 1, 1,  1, 0, 1, 1,  1, 0, 1, 1,  1, 0, 1, 1];
+        const kickPattern =   [1, 0, 0, 0,  0, 0, 0, 1,  0, 0, 1, 0,  0, 0, 0, 0]; // Syncopated Kick
+
+        // STARTUP
+        document.getElementById('start-btn').addEventListener('click', async () => {
+            ctx = new (window.AudioContext || window.webkitAudioContext)();
+            if (ctx.state === 'suspended') await ctx.resume();
+            document.getElementById('overlay').style.display = 'none';
+        });
+
+        // --- SYNTHESIS FUNCTIONS (Making sounds from code) ---
+
+        // 1. The Log Drum (Bass)
+        function playLogDrum(x, y) {
+            if (!ctx) return;
+            const t = ctx.currentTime;
+            
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            const distortion = ctx.createWaveShaper();
+
+            // Distortion Curve (Grit based on X axis)
+            distortion.curve = makeDistortionCurve(x * 100);
+
+            osc.connect(distortion);
+            distortion.connect(gain);
+            gain.connect(ctx.destination);
+
+            // Pitch Logic (Inverted Y: Bottom = Low, Top = High)
+            // Amapiano log drums are usually roughly 40Hz - 150Hz
+            const freq = 40 + ((1-y) * 150);
+            
+            // The "Log Drum Glide" Envelope
+            osc.frequency.setValueAtTime(freq, t);
+            osc.frequency.exponentialRampToValueAtTime(freq * 0.5, t + 0.15); // The Pitch Drop
+
+            // Volume Envelope
+            gain.gain.setValueAtTime(0, t);
+            gain.gain.linearRampToValueAtTime(0.8, t + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+
+            osc.start(t);
+            osc.stop(t + 0.5);
+        }
+
+        // 2. The Shaker (Noise)
+        function playShaker(time) {
+            const bufferSize = ctx.sampleRate * 2; // 2 seconds buffer
+            const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+            const data = buffer.getChannelData(0);
+            
+            // Create White Noise
+            for (let i = 0; i < bufferSize; i++) {
+                data[i] = Math.random() * 2 - 1;
+            }
+
+            const noise = ctx.createBufferSource();
+            noise.buffer = buffer;
+            
+            // Filter (High pass to make it sound like a shaker)
+            const filter = ctx.createBiquadFilter();
+            filter.type = 'highpass';
+            filter.frequency.value = 5000;
+
+            const gain = ctx.createGain();
+            
+            noise.connect(filter);
+            filter.connect(gain);
+            gain.connect(ctx.destination);
+
+            // Short envelope
+            gain.gain.setValueAtTime(0.1, time);
+            gain.gain.exponentialRampToValueAtTime(0.001, time + 0.05);
+
+            noise.start(time);
+            noise.stop(time + 0.05);
+        }
+
+        // 3. The Kick (Deep Thud)
+        function playKick(time) {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+
+            osc.frequency.setValueAtTime(150, time);
+            osc.frequency.exponentialRampToValueAtTime(0.001, time + 0.5);
+
+            gain.gain.setValueAtTime(1, time);
+            gain.gain.exponentialRampToValueAtTime(0.001, time + 0.5);
+
+            osc.start(time);
+            osc.stop(time + 0.5);
+
+            // Visual Effect
+            setTimeout(() => {
+                document.body.classList.add('pulse-screen');
+                setTimeout(() => document.body.classList.remove('pulse-screen'), 100);
+            }, (time - ctx.currentTime) * 1000);
+        }
+
+        // --- SCHEDULER (The Drum Machine Engine) ---
+        function nextNote() {
+            const secondsPerBeat = 60.0 / tempo;
+            nextNoteTime += 0.25 * secondsPerBeat; // Advance by 16th note
+            rhythmIndex++;
+            if (rhythmIndex === 16) rhythmIndex = 0;
+        }
+
+        function scheduleNote(beatNumber, time) {
+            // Play Shaker?
+            if (shakerPattern[beatNumber]) {
+                playShaker(time);
+            }
+            // Play Kick?
+            if (kickPattern[beatNumber]) {
+                playKick(time);
+            }
+        }
+
+        function scheduler() {
+            while (nextNoteTime < ctx.currentTime + scheduleAheadTime) {
+                scheduleNote(rhythmIndex, nextNoteTime);
+                nextNote();
+            }
+            timerID = window.setTimeout(scheduler, 25.0);
+        }
+
+        // --- UTILS ---
+        function makeDistortionCurve(amount) {
+            let k = typeof amount === 'number' ? amount : 50,
+                n = 44100,
+                curve = new Float32Array(n),
+                deg = Math.PI / 180,
+                x;
+            for (let i = 0; i < n; ++i) {
+                x = i * 2 / n - 1;
+                curve[i] = (3 + k) * x * 20 * deg / (Math.PI + k * Math.abs(x));
+            }
+            return curve;
+        }
+
+        // --- INTERACTION HANDLERS ---
+        const pad = document.getElementById('xy-pad');
+        const glow = document.getElementById('touch-glow');
+        const beatBtn = document.getElementById('beat-toggle');
+
+        // Toggle Beat
+        beatBtn.addEventListener('click', () => {
+            if (!ctx) return;
+            isPlaying = !isPlaying;
+            
+            if (isPlaying) {
+                if (ctx.state === 'suspended') ctx.resume();
+                nextNoteTime = ctx.currentTime;
+                scheduler();
+                beatBtn.classList.add('active');
+                beatBtn.innerHTML = "⬛ STOP";
+            } else {
+                window.clearTimeout(timerID);
+                beatBtn.classList.remove('active');
+                beatBtn.innerHTML = "▶ GROOVE";
+            }
+        });
+
+        // Touch Logic
+        function handleInput(e) {
+            e.preventDefault();
+            const rect = pad.getBoundingClientRect();
+            let x, y;
+
+            if (e.touches) {
+                x = (e.touches[0].clientX - rect.left) / rect.width;
+                y = (e.touches[0].clientY - rect.top) / rect.height;
+            } else {
+                x = (e.clientX - rect.left) / rect.width;
+                y = (e.clientY - rect.top) / rect.height;
+            }
+
+            // Clamp
+            x = Math.max(0, Math.min(1, x));
+            y = Math.max(0, Math.min(1, y));
+
+            // Move Visual
+            glow.style.display = 'block';
+            glow.style.left = (x * 100) + '%';
+            glow.style.top = (y * 100) + '%';
+
+            // Play Sound
+            playLogDrum(x, y);
+        }
+
+        pad.addEventListener('mousedown', handleInput);
+        pad.addEventListener('touchstart', handleInput, {passive: false});
+        
+        pad.addEventListener('mousemove', (e) => {
+            if(e.buttons === 1) handleInput(e);
+        });
+        pad.addEventListener('touchmove', handleInput, {passive: false});
+
+        const stopInput = () => { glow.style.display = 'none'; };
+        pad.addEventListener('mouseup', stopInput);
+        pad.addEventListener('touchend', stopInput);
+
+    </script>
+</body>
+</html>
